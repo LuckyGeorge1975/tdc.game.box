@@ -60,6 +60,9 @@ function api(req,res,path,body){
   return {id,name:user.name||'Gast '+id,day,now:Date.now(),puzzles:visible,runs,
     daily:ranking(day),all:ranking('')}
 }
+// Static copies use browser storage. Only the Node host provides the API.
+assets.set('/index.html',assets.get('/index.html').toString().replace('<html ', '<html data-server '))
+
 export const server=createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")

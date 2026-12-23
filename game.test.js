@@ -56,3 +56,17 @@ test('ranking rejects invalid solutions and counts the first finish once',async 
   assert.equal(other.all[0].me,0)
   assert.equal(other.all[0].score,result.all[0].score)
 })
+
+import {localRequest} from './public/local.js'
+test('Pages persists scores locally and ignores duplicate submissions',()=>{
+  const storage={getItem(){return this.value??null},setItem(_,v){this.value=v}}
+  const {day,puzzles}=localRequest('state',{},storage)
+  const data={day,game:'sudoku',values:fill(puzzles.sudoku.given)[0]}
+  localRequest('start',data,storage)
+  const first=localRequest('finish',data,storage)
+  localRequest('finish',data,storage)
+  const next=localRequest('state',{},storage)
+  assert.equal(next.daily[0].count,1)
+  assert.deepEqual(next.all,first.all)
+  assert.ok(next.all[0].score>=500)
+})

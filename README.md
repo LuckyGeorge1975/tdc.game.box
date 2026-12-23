@@ -20,3 +20,11 @@ Für dauerhaften Betrieb eine Node-Instanz mit persistentem Speicher und HTTPS v
 Der Spieltag wechselt um Mitternacht in Berlin. Der Server misst ab dem ersten Start die Zeit und schreibt pro Rätsel einmal maximal 1.000 Punkte abzüglich einer pro verstrichener Sekunde gut, mindestens 500. Übungsrätsel bleiben ungewertet. Die Rangliste zeigt die ersten 50 Plätze und den eigenen Platz.
 
 Der Browser speichert laufende Spielstände lokal. Ein Cookie identifiziert das Gastprofil. Namen sind öffentlich und können mehrfach vorkommen. Es gibt keine Kontowiederherstellung oder Absicherung gegen automatisiertes Lösen.
+
+## GitHub Pages
+
+Der Branch `gh-pages` enthält nur den Inhalt von `public/` einschließlich `.nojekyll`.
+Unter Settings → Pages die Quelle „Deploy from a branch“ mit `gh-pages` und `/ (root)` auswählen.
+Für Updates den Inhalt von `public/` aus main im Stammverzeichnis des Pages-Branches veröffentlichen.
+
+Auf Pages werden Profil, Zeit und Punkte pro Browser lokal gespeichert. Die Tagesrätsel sind dieselben wie auf dem Node-Server. Es gibt keine Synchronisierung mit der gemeinsamen Rangliste.

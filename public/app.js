@@ -1,5 +1,6 @@
 import {generate} from './generate.js'
 import {games,conflicts,solved} from './puzzles.js'
+const local=!document.documentElement.hasAttribute('data-server')
 const $=s=>document.querySelector(s), main=$('main'), dialog=$('dialog')
 const names={queens:'Queens',sudoku:'Mini Sudoku'}
 const icons={
@@ -40,14 +41,18 @@ function error(msg){
 }
 async function request(action='state',data){
   try{
-    const res=await fetch('/api/'+action,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
-    const result=await res.json()
+    let result
+    if(local)result=(await import('./local.js')).localRequest(action,data)
+    else{
+      const res=await fetch('/api/'+action,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+      result=await res.json()
+    }
     if(result.error){error(result.error);return false}
     state=result;offset=state.now-Date.now()
     $('#score').innerHTML=icon('star')+(state.all.find(r=>r.me)?.score||0)+' Pkt.'
     $('#profile').innerHTML=icon('user')
     return true
-  }catch{error('Verbindung fehlgeschlagen. Bitte erneut versuchen.');return false}
+  }catch{error(local?'Bitte Browserspeicher für die Game Box erlauben.':'Verbindung fehlgeschlagen. Bitte erneut versuchen.');return false}
 }
 function popup(html){
   document.body.append($('[role=alert]'))
@@ -64,8 +69,8 @@ function lobby(){
     <span>${run?.points?'+'+run.points+' Punkte · '+time(run.seconds):q?'Setze 7 Kronen.':'Fülle alle Felder.'}</span>
     <b>${run?.points?'Üben':run?'Weiter':'Spielen'} ${icon('arrow')}</b></button>`
   }).join('')}</div>
-  <section class="ranking"><div class="row"><h2>${icon('trophy')}Rangliste</h2><div class="tabs"><button id="daily">Heute</button><button id="all">Gesamt</button></div></div>
-  <div id="list"></div></section><button class="help" id="rules">${icon('info')}Wie funktioniert die Wertung?</button>`
+  <section class="ranking"><div class="row"><h2>${icon('trophy')}${local?'Punkte':'Rangliste'}</h2><div class="tabs"><button id="daily">Heute</button><button id="all">Gesamt</button></div></div>
+  ${local?'<p class="labels">Deine Punkte sind nur in diesem Browser gespeichert.</p>':''}<div id="list"></div></section><button class="help" id="rules">${icon('info')}Wie funktioniert die Wertung?</button>`
   document.querySelectorAll('.card').forEach(b=>b.onclick=()=>start(b.dataset.game))
   for(const key of ['daily','all'])$('#'+key).onclick=()=>{period=key;rank()}
   rank()
@@ -73,6 +78,11 @@ function lobby(){
 }
 function rank(){
   for(const k of ['daily','all'])$('#'+k).classList.toggle('active',k===period)
+  if(local){
+    const r=state[period][0]
+    $('#list').innerHTML=`<div class="row mine" style="padding:12px"><b>${r.name}</b><span>${r.count} gelöst</span><b>${r.score} Pkt.</b></div>`
+    return
+  }
   const rows=state[period].slice()
   if(!rows.some(r=>r.me))rows.push({name:state.name,me:true,count:0,score:0,place:'–'})
   $('#list').innerHTML=`<div class="entry labels"><span>Platz</span><span>Spieler</span><span>Gelöst</span><span>Punkte</span></div>`+rows.map(r=>`<div class="entry ${r.me?'mine':''}"><b>${r.place}</b><div><i>${r.name[0].toUpperCase()}</i>${r.name}${r.me?'<small>Du</small>':''}</div><span>${r.count}</span><b>${r.score}</b></div>`).join('')
@@ -155,7 +165,7 @@ async function finish(){
   }
   clearInterval(timer)
   const run=state.runs[game]
-  popup(`<h2>${icon('trophy')}Geschafft!</h2><p>${practice?'Übungsrunde gelöst. Deine Wertung bleibt unverändert.':names[game]+' in '+time(run.seconds)+' gelöst. Du erhältst <b>'+run.points+' Punkte</b>.'}</p><form method="dialog"><button class="primary">Zur Rangliste</button></form>`)
+  popup(`<h2>${icon('trophy')}Geschafft!</h2><p>${practice?'Übungsrunde gelöst. Deine Wertung bleibt unverändert.':names[game]+' in '+time(run.seconds)+' gelöst. Du erhältst <b>'+run.points+' Punkte</b>.'}</p><form method="dialog"><button class="primary">${local?"Zu den Punkten":"Zur Rangliste"}</button></form>`)
   dialog.onclose=()=>{dialog.onclose=null;lobby()}
 }
 document.addEventListener('keydown',e=>{
@@ -175,8 +185,8 @@ $('#home').onclick=goHome
 $('#score').onclick=async()=>{if(busy)return;period='all';await goHome();$('.ranking')?.scrollIntoView()}
 $('#profile').onclick=()=>{
   if(!state||busy)return
-  popup(`<h2>Dein Profil</h2><form><label>Öffentlicher Spielername<input required minlength="2" maxlength="18" value="${state.name}"></label>
-  <p>Deine Punkte sind mit dem Cookie in diesem Browser verbunden. Wenn du es löschst, verlierst du den Zugriff auf dein Profil.</p>
+  popup(`<h2>Dein Profil</h2><form><label>${local?'Spielername':'Öffentlicher Spielername'}<input required minlength="2" maxlength="18" value="${state.name}"></label>
+  <p>${local?'Wenn du die Websitedaten löschst, gehen deine Punkte verloren.':'Deine Punkte sind mit dem Cookie in diesem Browser verbunden. Wenn du es löschst, verlierst du den Zugriff auf dein Profil.'}</p>
   <div class="row"><button type="button">Abbrechen</button><button class="primary">Speichern</button></div></form>`)
   $('dialog button').onclick=()=>dialog.close()
   $('dialog form').onsubmit=async e=>{
