@@ -16,9 +16,11 @@ Für dauerhaften Betrieb eine Node-Instanz mit persistentem Speicher und HTTPS v
 
 - Queens hat sieben Zeilen, Spalten und Farbgebiete. In jedes gehört genau eine Krone. Kronen dürfen einander nicht berühren. Tippen schaltet zwischen leerem Feld, Kreuz und Krone um. Wischen markiert leere Felder mit Kreuzen. Über die Startseite sind Übungsbretter von 5 × 5 bis 12 × 12 verfügbar.
 - Mini Sudoku verwendet die Ziffern 1 bis 6 in jeder Zeile, Spalte und jedem 2 × 3-Block.
-- Kreuzworträtsel verwendet einen Buchstabenring. Verbinde die Buchstaben per Wischgeste oder tippe sie einzeln an und wähle „Prüfen“. Innerhalb eines Wortes darf jede Kachel einmal verwendet werden. Das Beispiel AHANE ist ohne Wertung spielbar.
+- Kreuzworträtsel verwendet einen Buchstabenring. Verbinde die Buchstaben per Wischgeste oder tippe sie einzeln an und wähle „Prüfen“. Innerhalb eines Wortes darf jede Kachel einmal verwendet werden. Das Beispiel AHANE ist ohne Wertung spielbar. Die vier Stufen bieten 3, 5, 7 und 9 Wörter mit 5 bis 8 Buchstaben im Ring. Die Schwierigkeit des Tagesrätsels wechselt im Viertagesrhythmus.
 
-Die Randanimationen für Queens und Mini Sudoku lassen sich auf der Startseite pro Spiel ein- und ausschalten. Der Browser speichert diese Einstellungen.
+Nach einem Sieg führt „Nächstes Spiel“ in eine ungewertete Runde desselben Spiels. Queens behält die Brettgröße bei. Beim Kreuzworträtsel steigt die Stufe bis Profi. „Hauptmenü“ führt zurück zur Spielauswahl.
+
+Die Randanimationen für Queens und Mini Sudoku lassen sich auf der Startseite pro Spiel ein- und ausschalten. Bei Queens leuchten abgeschlossene Farbgebiete kurz auf. Zeile und Spalte erhalten nur bei gleichzeitigem Abschluss einen Rahmen. Der Browser speichert diese Einstellungen.
 
 Die zusätzlichen Queens-Bretter stammen aus dem eigenen Generator in `scripts/boards.mjs`. Der Test prüft Eindeutigkeit und zusammenhängende Regionen. Für Übungen werden die Bretter gedreht, gespiegelt und neu eingefärbt.
 

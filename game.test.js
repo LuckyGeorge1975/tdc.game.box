@@ -92,19 +92,41 @@ test('all Queens sizes have connected regions and a unique solution',()=>{
     }
   }
 })
-test('crosswords can be traced with distinct tiles and share the indicated letter',()=>{
-  assert.deepEqual(crossword(0),{words:['AHA','AHNE'],letters:[...'AHANE'],x:1,y:1,given:['','']})
-  for(let i=0;i<50;i++){
-    const p=crossword(i)
-    assert.ok(p.words[0][p.x]&&p.words[0][p.x]===p.words[1][p.y])
-    for(const w of p.words){
+import {highlights} from './public/gestures.js'
+
+test('Queens only outlines simultaneous rows and columns, and always highlights regions',()=>{
+  const base=Array(15).fill(0)
+  const changed=(...indices)=>base.map((_,i)=>Number(indices.includes(i)))
+  assert.deepEqual(highlights(base,changed(1),5,true),[])
+  assert.deepEqual(highlights(base,changed(6,7,10),5,true),[10])
+  assert.deepEqual(highlights(base,changed(1,6,7,10),5,true),[1,6,7,10])
+  assert.deepEqual(highlights(base,changed(1),5,false),[1])
+})
+
+test('crosswords are connected, have matching intersections and can be traced',()=>{
+  assert.deepEqual(crossword(0).letters,[...'AHANE'])
+  for(let level=0;level<=4;level++)for(let index=0;index<14;index++){
+    const p=crossword(level,index)
+    assert.equal(p.letters.length,level?4+level:5)
+    assert.equal(p.words.length,level?1+2*level:2)
+    assert.equal(new Set(p.words).size,p.words.length)
+    const cells=new Map()
+    for(const [i,w] of p.words.entries()){
       const tiles=p.letters.slice()
-      for(const c of w){
+      let shared=0
+      for(const [j,c] of [...w].entries()){
         assert.ok(tiles.includes(c))
         tiles.splice(tiles.indexOf(c),1)
+        const key=p.paths[i][j].join(',')
+        if(cells.has(key)){
+          assert.equal(cells.get(key),c)
+          shared++
+        }
+        cells.set(key,c)
       }
+      if(i)assert.ok(shared>0)
     }
     assert.ok(solved('words',p,p.words))
-    assert.ok(!solved('words',p,p.given))
+    assert.ok(!solved('words',p,p.words.slice(1)))
   }
 })

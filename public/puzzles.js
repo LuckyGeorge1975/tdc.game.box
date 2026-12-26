@@ -17,7 +17,7 @@ export function conflicts(game,regions,values){
   return bad
 }
 export function solved(game,p,v){
-  if(game==='words')return Array.isArray(v)&&v.length===2&&p.words.every((w,i)=>w===v[i])
+  if(game==='words')return Array.isArray(v)&&v.length===p.words.length&&p.words.every((w,i)=>w===v[i])
   const n=p.size||games[game]
   return Array.isArray(v)&&v.length===n*n&&v.every((x,i)=>Number.isInteger(x)&&
     (game==='queens'? x>=-1&&x<=1 : x>=1&&x<=6&&(!p.given[i]||x===p.given[i])))&&

@@ -1,5 +1,5 @@
-import {slide,areas,flash,wordBoard} from './gestures.js'
-import {crossword} from './words.js'
+import {slide,areas,flash,highlights,wordBoard} from './gestures.js'
+import {crossword,levels,dailyWords} from './words.js'
 import {generate} from './generate.js'
 import {games,conflicts,solved} from './puzzles.js'
 const local=!document.documentElement.hasAttribute('data-server')
@@ -42,7 +42,7 @@ function saveSettings(){
 function preferences(){
   popup(`<h2>Einstellungen</h2>${['queens','sudoku'].map(k=>`<fieldset><legend>${names[k]}</legend>
   <label><input type="checkbox" id="pref-${k}" ${settings[k]?'checked':''}> Randanimation</label>
-  <p>${k==='queens'?'Bei einer gültigen Krone oder dem letzten freien Feld in einer Zeile, Spalte oder Farbe.':'Bei vollständigen Zeilen, Spalten und Blöcken.'}</p></fieldset>`).join('')}
+  <p>${k==='queens'?'Farbgebiete leuchten kurz auf. Zeile und Spalte erhalten nur dann einen Rahmen, wenn beide gleichzeitig fertig sind.':'Bei vollständigen Zeilen, Spalten und Blöcken.'}</p></fieldset>`).join('')}
   <form method="dialog"><button class="primary">Fertig</button></form>`)
   for(const k of ['queens','sudoku'])$('#pref-'+k).onchange=e=>{settings[k]=e.target.checked;saveSettings()}
 }
@@ -88,22 +88,31 @@ function popup(html){
   dialog.innerHTML=html
   dialog.showModal()
 }
+function wordLevels(){
+  popup(`<h2>Kreuzworträtsel üben</h2><p>Wähle deine Startstufe. Nach jeder Runde kannst du direkt zur nächsten Stufe wechseln.</p>
+    <div class="levels">${levels.map((name,i)=>`<button data-level="${i+1}"><b>${name}</b><span>${i+5} Buchstaben · ${3+2*i} Wörter</span></button>`).join('')}</div>
+    <form method="dialog" class="row"><button id="example">Beispiel · AHANE</button><button>Schließen</button></form>`)
+  dialog.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{
+    dialog.close();start('words',+b.dataset.level)
+  })
+  $('#example').onclick=e=>{e.preventDefault();dialog.close();start('words','example')}
+}
 function lobby(){
   game=null;clearInterval(timer)
   const date=new Date(state.day+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})
   main.innerHTML=`<section class="heading"><button id="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="white" stroke-width="2"><path d="M2 6h20M2 12h20M2 18h20"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>Einstellungen</span></button><div>${icon('calendar')}${date}</div><h1>Deine Tagesrätsel</h1></section>
   <div class="cards">${Object.keys(names).map(k=>{
     const run=state.runs[k],q=k==='queens'
-    return `<div class="slot"><button class="card ${k}" data-game="${k}">${k==='words'?wordArt:art(q)}<small>${k==='words'?'2 Wörter':q?'7 × 7':'6 × 6'}</small><strong>${names[k]}</strong>
+    return `<div class="slot"><button class="card ${k}" data-game="${k}">${k==='words'?wordArt:art(q)}<small>${k==='words'?dailyWords(state.day).words.length+' Wörter':q?'7 × 7':'6 × 6'}</small><strong>${names[k]}</strong>
     <span>${run?.points?'+'+run.points+' Punkte · '+time(run.seconds):q?'Setze 7 Kronen.':k==='words'?'Verbinde die Buchstaben.':'Fülle alle Felder.'}</span>
-    <b>${run?.points?'Üben':run?'Weiter':'Spielen'} ${icon('arrow')}</b></button>${q?'<button class="extra" id="sizes">Üben · 5×5 bis 12×12</button>':k==='words'?'<button class="extra" id="example">Beispiel · AHANE</button>':''}</div>`
+    <b>${run?.points?'Üben':run?'Weiter':'Spielen'} ${icon('arrow')}</b></button>${q?'<button class="extra" id="sizes">Üben · 5×5 bis 12×12</button>':k==='words'?'<button class="extra" id="levels">Üben · 4 Stufen</button>':''}</div>`
   }).join('')}</div>
   <section class="ranking"><div class="row"><h2>${icon('trophy')}${local?'Punkte':'Rangliste'}</h2><div class="tabs"><button id="daily">Heute</button><button id="all">Gesamt</button></div></div>
   ${local?'<p class="labels">Deine Punkte sind nur in diesem Browser gespeichert.</p>':''}<div id="list"></div></section><button class="help" id="rules">${icon('info')}Wie funktioniert die Wertung?</button>`
   $('#settings').onclick=preferences
   $('#sizes').onclick=sizes
-  $('#example').onclick=()=>start('words','example')
-  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>start(b.dataset.game))
+  $('#levels').onclick=wordLevels
+  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>b.dataset.game==='words'&&state.runs.words?.points?wordLevels():start(b.dataset.game))
   for(const key of ['daily','all'])$('#'+key).onclick=()=>{period=key;rank()}
   rank()
   $('#rules').onclick=()=>popup(`<h2>Punkte & Rangliste</h2><p>Jedes Tagesrätsel startet mit 1.000 Punkten. Pro Sekunde geht ein Punkt ab, mindestens 500 bleiben. Die Zeit läuft auch beim Verlassen weiter.</p><p>Nur der erste Abschluss zählt. Danach kannst du neue Rätsel ohne Wertung üben. Alle drei Spiele zusammen ergeben bis zu 3.000 Punkte am Tag. Die Gesamtwertung addiert alle Tage. Bei Gleichstand teilt ihr euch den Platz.</p><p>Neue Rätsel täglich um Mitternacht (Berlin).</p><form method="dialog"><button class="primary">Verstanden</button></form>`)
@@ -128,7 +137,17 @@ async function start(k,mode){
   busy=false
   if(!ok)return
   game=k;practice=!!mode||!!state.runs[k].points
-  const q=k==='queens',n=q&&mode?mode:games[k],p=mode==='example'?crossword(0):practice?generate(k,String(Math.random()),n):state.puzzles[k]
+  const q=k==='queens',n=q&&mode?mode:games[k]
+  let p
+  if(!practice)p=state.puzzles[k]
+  else if(mode==='example')p=crossword(0)
+  else{
+    const size=k==='words'?mode:n
+    for(let i=0;i<8;i++){
+      p=generate(k,String(Math.random()),size)
+      if(JSON.stringify(p.regions||p.words||p.given)!==JSON.stringify(puzzle?.regions||puzzle?.words||puzzle?.given))break
+    }
+  }
   puzzle=p
   historyList=[];selected=null
   values=p.given.slice()
@@ -215,9 +234,10 @@ function draw(){
   })
   let flashed=false
   if(completed&&settings[game]&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    next.forEach((v,i)=>{
-      if(v>completed[i]){flash($('#grid'),groups[i],n);flashed=true}
-    })
+    for(const i of highlights(completed,next,n,q)){
+      flash($('#grid'),groups[i],n,q&&i>=2*n)
+      flashed=true
+    }
   }
   completed=next
   document.querySelectorAll('.cell').forEach((b,i)=>{
@@ -246,8 +266,17 @@ async function finish(flashed=false){
   }
   clearInterval(timer)
   const run=state.runs[game]
-  popup(`<h2>${icon('trophy')}Geschafft!</h2><p>${practice?'Übungsrunde gelöst. Deine Wertung bleibt unverändert.':names[game]+' in '+time(run.seconds)+' gelöst. Du erhältst <b>'+run.points+' Punkte</b>.'}</p><form method="dialog"><button class="primary">${local?"Zu den Punkten":"Zur Rangliste"}</button></form>`)
-  dialog.onclose=()=>{dialog.onclose=null;lobby()}
+  const next=game==='words'?Math.min(puzzle.level+1,levels.length):game==='queens'?puzzle.size||7:'practice'
+  const note=game==='words'?'Weiter mit '+levels[next-1]+' · '+(2*next+1)+' Wörter':'Das nächste Rätsel ist eine Übungsrunde.'
+  popup(`<h2>${icon('trophy')}Geschafft!</h2><p>${practice?'Übungsrunde gelöst.':names[game]+' in '+time(run.seconds)+' gelöst. Du erhältst <b>'+run.points+' Punkte</b>.'}</p>
+    <p>${note} <br>Deine Tageswertung bleibt erhalten.</p>
+    <form method="dialog" class="win"><button class="primary" value="next">Nächstes Spiel ${icon('arrow')}</button><button value="menu">Hauptmenü</button></form>`)
+  dialog.returnValue=''
+  dialog.onclose=()=>{
+    dialog.onclose=null
+    if(dialog.returnValue==='next')start(game,next)
+    else lobby()
+  }
 }
 document.addEventListener('keydown',e=>{
   if(game!=='sudoku'||dialog.open)return
