@@ -9,14 +9,14 @@ const db=new DatabaseSync(process.env.DB_FILE||'scores.sqlite')
 db.exec(`CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token TEXT UNIQUE, name TEXT);
 CREATE TABLE IF NOT EXISTS runs(player INTEGER, day TEXT, game TEXT, started INTEGER, seconds INTEGER, points INTEGER,
 PRIMARY KEY(player,day,game));`)
-const assets=new Map(['index.html','app.js','style.css','puzzles.js','generate.js'].map(file=>
+const assets=new Map(['index.html','app.js','style.css','puzzles.js','generate.js','boards.js','words.js','gestures.js'].map(file=>
   ['/'+file,readFileSync(new URL('./public/'+file,import.meta.url))]))
 const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'})
 let today, puzzles
 function api(req,res,path,body){
   const day=date.format(new Date())
   if(day!==today){
-    puzzles={queens:generate('queens',day),sudoku:generate('sudoku',day)}
+    puzzles={queens:generate('queens',day),sudoku:generate('sudoku',day),words:generate('words',day)}
     today=day
   }
   const token=req.headers.cookie?.match(/(?:^|; *)box=([a-f0-9-]+)/)?.[1]
@@ -65,7 +65,7 @@ assets.set('/index.html',assets.get('/index.html').toString().replace('<html ', 
 
 export const server=createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
   const path=req.url==='/'?'/index.html':req.url
   if(assets.has(path)){
     res.setHeader('Content-Type',({'html':'text/html','css':'text/css','js':'text/javascript'})[path.split('.').pop()]+'; charset=utf-8')

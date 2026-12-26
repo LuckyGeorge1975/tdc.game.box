@@ -70,3 +70,41 @@ test('Pages persists scores locally and ignores duplicate submissions',()=>{
   assert.deepEqual(next.all,first.all)
   assert.ok(next.all[0].score>=500)
 })
+
+import {boards} from './public/boards.js'
+import {solutions} from './scripts/solver.js'
+import {crossword} from './public/words.js'
+import {areas} from './public/gestures.js'
+
+test('all Queens sizes have connected regions and a unique solution',()=>{
+  for(let n=5;n<=12;n++){
+    const generated=generate('queens','test',n)
+    for(const regions of [generated.regions,...(boards[n]||[]).map(b=>[...b].map(c=>parseInt(c,12)))]){
+      const answers=solutions(regions)
+      assert.equal(answers.length,1)
+      assert.ok(solved('queens',{regions,size:n},regions.map((_,i)=>Number(answers[0].includes(i)))))
+      for(const group of areas(n,regions).slice(2*n)){
+        const seen=new Set([group[0]])
+        for(const i of seen)for(const j of [i-1,i+1,i-n,i+n])
+          if(group.includes(j)&&Math.abs(i%n-j%n)<=1)seen.add(j)
+        assert.equal(seen.size,group.length)
+      }
+    }
+  }
+})
+test('crosswords can be traced with distinct tiles and share the indicated letter',()=>{
+  assert.deepEqual(crossword(0),{words:['AHA','AHNE'],letters:[...'AHANE'],x:1,y:1,given:['','']})
+  for(let i=0;i<50;i++){
+    const p=crossword(i)
+    assert.ok(p.words[0][p.x]&&p.words[0][p.x]===p.words[1][p.y])
+    for(const w of p.words){
+      const tiles=p.letters.slice()
+      for(const c of w){
+        assert.ok(tiles.includes(c))
+        tiles.splice(tiles.indexOf(c),1)
+      }
+    }
+    assert.ok(solved('words',p,p.words))
+    assert.ok(!solved('words',p,p.given))
+  }
+})
