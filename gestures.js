@@ -1,12 +1,14 @@
+import {levels} from './words.js'
 // Interpolate between touch samples so fast swipes also hit intermediate tiles.
-export function slide(area,selector,onStart,onVisit,onEnd){
+export function slide(area,selector,onStart,onVisit,onEnd,hitTest){
   let active,last
   function move(e){
     if(active!==e.pointerId)return
     const dx=e.clientX-last.x,dy=e.clientY-last.y
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6))
     for(let i=1;i<=steps;i++){
-      const target=document.elementFromPoint(last.x+dx*i/steps,last.y+dy*i/steps)?.closest(selector)
+      const x=last.x+dx*i/steps,y=last.y+dy*i/steps
+      const target=hitTest?hitTest(x,y):document.elementFromPoint(x,y)?.closest(selector)
       if(target&&area.contains(target))onVisit(+target.dataset.index)
     }
     last={x:e.clientX,y:e.clientY}
@@ -37,7 +39,21 @@ export function areas(n,regions){
   }
   return groups
 }
-export function flash(grid,tiles,n){
+export function highlights(previous,next,n,queens){
+  const changed=next.flatMap((v,i)=>v>previous[i]?[i]:[])
+  if(!queens)return changed
+  const both=changed.some(i=>i<n)&&changed.some(i=>i>=n&&i<2*n)
+  return changed.filter(i=>both||i>=2*n)
+}
+
+export function flash(grid,tiles,n,glow){
+  if(glow)for(const i of tiles){
+    grid.children[i].animate([
+      {filter:'none'},
+      {filter:'brightness(1.24) saturate(1.7)',offset:0.35},
+      {filter:'none'}
+    ],{duration:620})
+  }
   let d=''
   for(const i of tiles){
     const x=i%n,y=Math.floor(i/n)
@@ -52,20 +68,22 @@ export function flash(grid,tiles,n){
 }
 
 export function wordBoard(container,p,values,done){
-  const [a,b]=p.words
-  container.innerHTML=`<p>Verbinde die Buchstaben in der richtigen Reihenfolge. Finde beide Wörter.</p>
-    <div id="cross" style="--width:${a.length}"></div><div id="guess" aria-live="polite"></div>
+  const count=p.words.length
+  container.innerHTML=`<div class="word-info"><strong>${p.level?levels[p.level-1]:'Beispiel'}</strong><span id="progress"></span></div>
+    <div id="cross" style="--width:${p.width};--height:${p.height}"></div><div id="guess" aria-live="polite"></div>
     <div id="wheel"><svg viewBox="0 0 100 100"><polyline fill="none" stroke="#ef9846" stroke-width="4"/></svg></div>
     <div class="controls"><button id="resetWord">Verwerfen</button><button id="submitWord">Prüfen</button></div><div id="status"></div>`
   const get=id=>container.querySelector('#'+id)
   const wheel=get('wheel'),cross=get('cross'),guess=get('guess')
   function reveal(){
-    cross.innerHTML=''
-    for(let y=0;y<b.length;y++)for(let x=0;x<a.length;x++){
-      if(y!==p.y&&x!==p.x)continue
-      const ch=(y===p.y&&values[0][x])||(x===p.x&&values[1][y])||''
-      cross.insertAdjacentHTML('beforeend',`<b class="${ch?'found':''}" style="grid-area:${y+1}/${x+1}">${ch}</b>`)
-    }
+    get('progress').textContent=values.filter(Boolean).length+' von '+count+' Wörtern'
+    const cells=new Map()
+    p.paths.forEach((path,i)=>path.forEach(([x,y],j)=>{
+      const key=y*p.width+x
+      if(!cells.has(key)||values[i])cells.set(key,{x,y,ch:values[i][j]||''})
+    }))
+    cross.innerHTML=Array.from(cells.values(),({x,y,ch})=>
+      `<b class="${ch?'found':''}" style="grid-area:${y+1}/${x+1}">${ch}</b>`).join('')
   }
   const points=p.letters.map((letter,i)=>{
     const angle=2*Math.PI*i/p.letters.length
@@ -94,14 +112,24 @@ export function wordBoard(container,p,values,done){
     values[idx]=w
     reveal();render(w+' ✓');done()
   }
-  slide(wheel,'button',i=>{start=i;drag=false},i=>{
+  // A chord between two keys can graze a third. Use round inner targets during a drag.
+  const keys=wheel.querySelectorAll('button')
+  let bounds
+  function letterAt(x,y){
+    const u=(x-bounds.left)*100/bounds.width,v=(y-bounds.top)*100/bounds.height
+    const radius=points.length===8?9:11.5
+    return keys[points.findIndex(([a,b])=>Math.hypot(u-a,v-b)<=radius)]
+  }
+  slide(wheel,'button',i=>{
+    start=i;drag=false;bounds=wheel.getBoundingClientRect()
+  },i=>{
     if(!drag&&i!==start){drag=true;path=[start]}
     if(drag)visit(i)
   },cancel=>{
     if(cancel){path=[];render()}
     else if(drag)submit()
     else visit(start)
-  })
+  },letterAt)
   wheel.onclick=e=>{if(e.detail===0&&e.target.matches('button'))visit(+e.target.dataset.index)}
   get('resetWord').onclick=()=>{path=[];render()}
   get('submitWord').onclick=submit

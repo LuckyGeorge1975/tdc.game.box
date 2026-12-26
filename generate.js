@@ -48,7 +48,7 @@ export function queensSolutions(regions){
 export function generate(game,key,size=7){
   const r=random(game+key)
   if(game==='words'){
-    const p=dailyWords(key)
+    const p=dailyWords(key,size)
     for(let i=0;i<32;i++){
       shuffle(p.letters,r)
       const ring=p.letters.join('').repeat(2)
