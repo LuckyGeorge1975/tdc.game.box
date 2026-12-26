@@ -1,3 +1,5 @@
+import {boards} from './boards.js'
+import {dailyWords} from './words.js'
 import {peers} from './puzzles.js'
 function random(seed){
   let s=1
@@ -43,8 +45,17 @@ place([])
 export function queensSolutions(regions){
   return layouts.filter(a=>new Set(a.map(i=>regions[i])).size===7)
 }
-export function generate(game,key){
+export function generate(game,key,size=7){
   const r=random(game+key)
+  if(game==='words'){
+    const p=dailyWords(key)
+    for(let i=0;i<32;i++){
+      shuffle(p.letters,r)
+      const ring=p.letters.join('').repeat(2)
+      if(!p.words.some(w=>ring.includes(w)))break
+    }
+    return p
+  }
   if(game==='sudoku'){
     const [given]=fill(Array(36).fill(0),r)
     for(const i of shuffle(cells.slice(),r)){
@@ -54,6 +65,18 @@ export function generate(game,key){
       if(given.filter(Boolean).length===14)break
     }
     return {given}
+  }
+  if(size!==7){
+    const pool=boards[size],board=pool[r(pool.length)]
+    const colors=shuffle(range(size),r)
+    const flip=r(2),turn=r(4)
+    const regions=range(size*size).map(i=>{
+      let x=i%size,y=Math.floor(i/size)
+      if(flip)x=size-1-x
+      for(let j=0;j<turn;j++)[x,y]=[size-1-y,x]
+      return colors[parseInt(board[y*size+x],12)]
+    })
+    return {size,regions,given:Array(size*size).fill(0)}
   }
   // Grow connected regions from a legal placement, then verify uniqueness.
   for(;;){

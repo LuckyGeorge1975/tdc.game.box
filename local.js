@@ -11,7 +11,7 @@ export function localRequest(action,data={},storage=localStorage){
   const profile=JSON.parse(storage.getItem(storageKey))||{name:'Gast',days:{}}
   const runs=profile.days[day]??={}
   if(puzzleDay!==day){
-    puzzles={queens:generate('queens',day),sudoku:generate('sudoku',day)}
+    puzzles={queens:generate('queens',day),sudoku:generate('sudoku',day),words:generate('words',day)}
     puzzleDay=day
   }
   if(action==='name'){
