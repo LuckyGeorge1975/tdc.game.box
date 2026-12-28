@@ -1,5 +1,5 @@
 import {generate} from './generate.js'
-import {solved} from './puzzles.js'
+import {solved,pointsFor} from './puzzles.js'
 
 const storageKey='tdc.game.box.v1'
 const validName=/^[\p{L}\p{N} _.-]{2,18}$/u
@@ -19,16 +19,20 @@ export function localRequest(action,data={},storage=localStorage){
     if(!validName.test(name))return {error:'Bitte 2 bis 18 Buchstaben, Zahlen, Leerzeichen oder . _ - verwenden.'}
     profile.name=name
   }
-  if(action==='start'||action==='finish'){
+  if(action==='start'||action==='finish'||action==='hint'){
     if(day!==data.day)return {error:'Neuer Spieltag! Bitte neu laden.'}
     const game=data.game
     if(action==='start')runs[game]??={started:now}
-    else{
+    else if(action==='hint'){
+      const run=runs[game]
+      if(!run||run.points!=null||(run.hints??0)!==data.expected)return {error:'Spielstand geändert. Bitte neu laden.'}
+      run.hints=data.expected+1
+    }else{
       const run=runs[game]
       if(!run||!solved(game,puzzles[game],data.values))return {error:'Prüfe deine Lösung.'}
-      if(!run.points){
+      if(run.points==null){
         run.seconds=Math.max(0,Math.floor((now-run.started)/1000))
-        run.points=Math.max(500,1000-run.seconds)
+        run.points=pointsFor(run.seconds,run.hints)
       }
     }
   }

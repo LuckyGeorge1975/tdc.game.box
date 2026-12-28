@@ -40,19 +40,16 @@ export function areas(n,regions){
   return groups
 }
 export function highlights(previous,next,n,queens){
-  const changed=next.flatMap((v,i)=>v>previous[i]?[i]:[])
-  if(!queens)return changed
-  const both=changed.some(i=>i<n)&&changed.some(i=>i>=n&&i<2*n)
-  return changed.filter(i=>both||i>=2*n)
+  return next.flatMap((v,i)=>v&&!previous[i]&&(!queens||i>=2*n)?[i]:[])
 }
 
 export function flash(grid,tiles,n,glow){
   if(glow)for(const i of tiles){
     grid.children[i].animate([
       {filter:'none'},
-      {filter:'brightness(1.24) saturate(1.7)',offset:0.35},
+      {filter:'brightness(1.09) saturate(1.14)',offset:0.38},
       {filter:'none'}
-    ],{duration:620})
+    ],{duration:420})
   }
   let d=''
   for(const i of tiles){
@@ -62,12 +59,12 @@ export function flash(grid,tiles,n,glow){
     if(!x||!tiles.includes(i-1))d+='M'+x+' '+y+'v1'
     if(x===n-1||!tiles.includes(i+1))d+='M'+(x+1)+' '+y+'v1'
   }
-  grid.insertAdjacentHTML('beforeend',`<svg class="flash" aria-hidden="true" viewBox="0 0 ${n} ${n}"><path d="${d}" stroke="white" stroke-width="8"/><path d="${d}" stroke="#087253" stroke-width="4"/></svg>`)
+  grid.insertAdjacentHTML('beforeend',`<svg class="flash${glow?' region-flash':''}" aria-hidden="true" viewBox="0 0 ${n} ${n}"><path d="${d}" stroke="white" stroke-width="8"/><path d="${d}" stroke="#087253" stroke-width="4"/></svg>`)
   const svg=grid.lastElementChild
   setTimeout(()=>svg.remove(),650)
 }
 
-export function wordBoard(container,p,values,done){
+export function wordBoard(container,p,values,done,revealed){
   const count=p.words.length
   container.innerHTML=`<div class="word-info"><strong>${p.level?levels[p.level-1]:'Beispiel'}</strong><span id="progress"></span></div>
     <div id="cross" style="--width:${p.width};--height:${p.height}"></div><div id="guess" aria-live="polite"></div>
@@ -80,10 +77,11 @@ export function wordBoard(container,p,values,done){
     const cells=new Map()
     p.paths.forEach((path,i)=>path.forEach(([x,y],j)=>{
       const key=y*p.width+x
-      if(!cells.has(key)||values[i])cells.set(key,{x,y,ch:values[i][j]||''})
+      const hint=revealed.includes(key)
+      if(!cells.has(key)||values[i])cells.set(key,{x,y,ch:values[i][j]||(hint?p.words[i][j]:''),hint:hint&&!values[i]})
     }))
-    cross.innerHTML=Array.from(cells.values(),({x,y,ch})=>
-      `<b class="${ch?'found':''}" style="grid-area:${y+1}/${x+1}">${ch}</b>`).join('')
+    cross.innerHTML=Array.from(cells.values(),({x,y,ch,hint})=>
+      `<b class="${hint?'clue':ch?'found':''}" style="grid-area:${y+1}/${x+1}">${ch}</b>`).join('')
   }
   const points=p.letters.map((letter,i)=>{
     const angle=2*Math.PI*i/p.letters.length
@@ -134,4 +132,5 @@ export function wordBoard(container,p,values,done){
   get('resetWord').onclick=()=>{path=[];render()}
   get('submitWord').onclick=submit
   reveal();render()
+  return ()=>{path=[];reveal();render('Ein Buchstabe ist aufgedeckt.')}
 }

@@ -1,7 +1,8 @@
+import {boardHint,wordHint} from './hints.js'
 import {slide,areas,flash,highlights,wordBoard} from './gestures.js'
 import {crossword,levels,dailyWords} from './words.js'
 import {generate} from './generate.js'
-import {games,conflicts,solved} from './puzzles.js'
+import {games,conflicts,solved,percent} from './puzzles.js'
 const local=!document.documentElement.hasAttribute('data-server')
 const $=s=>document.querySelector(s), main=$('main'), dialog=$('dialog')
 const names={queens:'Queens',sudoku:'Mini Sudoku',words:'Kreuzworträtsel'}
@@ -42,7 +43,7 @@ function saveSettings(){
 function preferences(){
   popup(`<h2>Einstellungen</h2>${['queens','sudoku'].map(k=>`<fieldset><legend>${names[k]}</legend>
   <label><input type="checkbox" id="pref-${k}" ${settings[k]?'checked':''}> Randanimation</label>
-  <p>${k==='queens'?'Farbgebiete leuchten kurz auf. Zeile und Spalte erhalten nur dann einen Rahmen, wenn beide gleichzeitig fertig sind.':'Bei vollständigen Zeilen, Spalten und Blöcken.'}</p></fieldset>`).join('')}
+  <p>${k==='queens'?'Nur vollständige Farbgebiete mit einer Krone und Kreuzen in allen übrigen Feldern leuchten kurz auf.':'Bei vollständigen Zeilen, Spalten und Blöcken.'}</p></fieldset>`).join('')}
   <form method="dialog"><button class="primary">Fertig</button></form>`)
   for(const k of ['queens','sudoku'])$('#pref-'+k).onchange=e=>{settings[k]=e.target.checked;saveSettings()}
 }
@@ -104,18 +105,18 @@ function lobby(){
   <div class="cards">${Object.keys(names).map(k=>{
     const run=state.runs[k],q=k==='queens'
     return `<div class="slot"><button class="card ${k}" data-game="${k}">${k==='words'?wordArt:art(q)}<small>${k==='words'?dailyWords(state.day).words.length+' Wörter':q?'7 × 7':'6 × 6'}</small><strong>${names[k]}</strong>
-    <span>${run?.points?'+'+run.points+' Punkte · '+time(run.seconds):q?'Setze 7 Kronen.':k==='words'?'Verbinde die Buchstaben.':'Fülle alle Felder.'}</span>
-    <b>${run?.points?'Üben':run?'Weiter':'Spielen'} ${icon('arrow')}</b></button>${q?'<button class="extra" id="sizes">Üben · 5×5 bis 12×12</button>':k==='words'?'<button class="extra" id="levels">Üben · 4 Stufen</button>':''}</div>`
+    <span>${run?.points!=null?'+'+run.points+' Punkte · '+time(run.seconds):q?'Setze 7 Kronen.':k==='words'?'Verbinde die Buchstaben.':'Fülle alle Felder.'}</span>
+    <b>${run?.points!=null?'Üben':run?'Weiter':'Spielen'} ${icon('arrow')}</b></button>${q?'<button class="extra" id="sizes">Üben · 5×5 bis 12×12</button>':k==='words'?'<button class="extra" id="levels">Üben · 4 Stufen</button>':''}</div>`
   }).join('')}</div>
   <section class="ranking"><div class="row"><h2>${icon('trophy')}${local?'Punkte':'Rangliste'}</h2><div class="tabs"><button id="daily">Heute</button><button id="all">Gesamt</button></div></div>
   ${local?'<p class="labels">Deine Punkte sind nur in diesem Browser gespeichert.</p>':''}<div id="list"></div></section><button class="help" id="rules">${icon('info')}Wie funktioniert die Wertung?</button>`
   $('#settings').onclick=preferences
   $('#sizes').onclick=sizes
   $('#levels').onclick=wordLevels
-  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>b.dataset.game==='words'&&state.runs.words?.points?wordLevels():start(b.dataset.game))
+  document.querySelectorAll('.card').forEach(b=>b.onclick=()=>b.dataset.game==='words'&&state.runs.words?.points!=null?wordLevels():start(b.dataset.game))
   for(const key of ['daily','all'])$('#'+key).onclick=()=>{period=key;rank()}
   rank()
-  $('#rules').onclick=()=>popup(`<h2>Punkte & Rangliste</h2><p>Jedes Tagesrätsel startet mit 1.000 Punkten. Pro Sekunde geht ein Punkt ab, mindestens 500 bleiben. Die Zeit läuft auch beim Verlassen weiter.</p><p>Nur der erste Abschluss zählt. Danach kannst du neue Rätsel ohne Wertung üben. Alle drei Spiele zusammen ergeben bis zu 3.000 Punkte am Tag. Die Gesamtwertung addiert alle Tage. Bei Gleichstand teilt ihr euch den Platz.</p><p>Neue Rätsel täglich um Mitternacht (Berlin).</p><form method="dialog"><button class="primary">Verstanden</button></form>`)
+  $('#rules').onclick=()=>popup(`<h2>Punkte & Rangliste</h2><p>Jedes Tagesrätsel startet mit 1.000 Punkten. Pro Sekunde geht ein Punkt ab, mindestens 500 bleiben vor Tippabzügen. Die Zeit läuft auch beim Verlassen weiter.</p><p>Nach dem ersten Tipp erhältst du 50 % deiner Punkte, nach dem zweiten 25 %. Ab dem dritten Tipp gibt es für dieses Rätsel 0 Punkte. Die Anzahl bleibt auch nach dem Zurücknehmen erhalten.</p><p>Nur der erste Abschluss zählt. Danach kannst du neue Rätsel ohne Wertung üben. Alle drei Spiele zusammen ergeben bis zu 3.000 Punkte am Tag. Die Gesamtwertung addiert alle Tage. Bei Gleichstand teilt ihr euch den Platz.</p><p>Neue Rätsel täglich um Mitternacht (Berlin).</p><form method="dialog"><button class="primary">Verstanden</button></form>`)
 }
 function rank(){
   for(const k of ['daily','all'])$('#'+k).classList.toggle('active',k===period)
@@ -136,7 +137,8 @@ async function start(k,mode){
   const ok=mode||await request('start',{day:state.day,game:k})
   busy=false
   if(!ok)return
-  game=k;practice=!!mode||!!state.runs[k].points
+  revealed=[];practiceHints=0
+  game=k;practice=!!mode||state.runs[k].points!=null
   const q=k==='queens',n=q&&mode?mode:games[k]
   let p
   if(!practice)p=state.puzzles[k]
@@ -161,13 +163,20 @@ async function start(k,mode){
   function tick(){$('#timer').innerHTML=practice?'Übung':icon('clock')+time(elapsed())}
   tick();timer=setInterval(tick,500);window.scrollTo(0,0)
   if(k==='words'){
-    wordBoard($('#bodyGame'),p,values,()=>{
+    if(!practice)try{
+      const saved=JSON.parse(localStorage.getItem(key()+'-letters'))
+      if(Array.isArray(saved))revealed=saved.filter(Number.isInteger)
+    }catch{}
+    refreshLetters=wordBoard($('#bodyGame'),p,values,()=>{
       saveBoard()
+      updateHint()
       if(solved(game,p,values))finish()
-    })
+    },revealed)
+    addHint()
     if(solved(game,p,values))finish()
     return
   }
+  addHint()
   completed=null
   groups=areas(n,p.regions)
   const colors=['#c7aeff','#ffcd88','#84dbcc','#ffaab9','#94c7ff','#f9ed89','#d4eaa7','#e3b295','#ec99e9','#bfc4da','#50b8dc','#b5de55']
@@ -220,17 +229,66 @@ function edit(x){
   values[selected]=x
   draw()
 }
+let revealed,refreshLetters,practiceHints
+const usedHints=()=>practice?practiceHints:(state.runs[game].hints??0)
+function addHint(){
+  $('.controls').insertAdjacentHTML('beforeend','<button id="hint"></button>')
+  $('#hint').onclick=askHint
+  updateHint()
+}
+function updateHint(){
+  const count=usedHints()
+  $('#hint').innerHTML='Tipp<small>'+(practice?'Übung':'→ '+percent(count+1)+' %')+'</small>'
+  $('#hint').disabled=solved(game,puzzle,values)||(game==='words'&&wordHint(puzzle,values,revealed)==null)
+}
+function askHint(){
+  if(busy)return
+  const hint=game==='words'?wordHint(puzzle,values,revealed):boardHint(game,puzzle,values,selected)
+  if(hint==null)return
+  const count=usedHints()
+  const description=game==='words'?'Ein verdeckter Buchstabe wird aufgedeckt.':
+    game==='queens'?(hint.value===1?'Eine Krone wird richtig gesetzt.':'Eine falsch gesetzte Krone wird durch ein Kreuz ersetzt.'):
+    values[hint.index]?'Eine falsche Zahl wird korrigiert.':'Eine passende Zahl wird eingesetzt.'
+  if(practice||count>=3)return applyHint(hint,count)
+  popup(`<h2>Tipp ${count+1}</h2><p>${description}</p>
+    <p>${count===2?'Für dieses Tagesrätsel erhältst du danach <b>0 Punkte</b>.':'Danach erhältst du <b>'+percent(count+1)+' %</b> der erspielten Punkte.'} Der Abzug bleibt auch beim Zurücknehmen bestehen.</p>
+    <form method="dialog" class="row"><button>Abbrechen</button><button type="button" class="primary" id="accept">Tipp nutzen</button></form>`)
+  $('#accept').onclick=()=>{dialog.close();applyHint(hint,count)}
+}
+async function applyHint(hint,count){
+  if(busy)return
+  if(practice)practiceHints++
+  else{
+    busy=true
+    main.inert=true
+    const ok=await request('hint',{day:state.day,game,expected:count})
+    main.inert=false
+    busy=false
+    if(!ok)return
+  }
+  if(game==='words'){
+    revealed.push(hint)
+    if(!practice)try{localStorage.setItem(key()+'-letters',JSON.stringify(revealed))}catch{}
+    refreshLetters()
+    updateHint()
+  }else{
+    selected=hint.index
+    edit(hint.value)
+    const cell=$('#grid').children[hint.index]
+    cell.classList.add('hinted')
+    setTimeout(()=>cell.classList.remove('hinted'),2000)
+  }
+}
 function saveBoard(){
   if(!practice)try{localStorage.setItem(key(),JSON.stringify(values))}catch{}
 }
 function draw(){
   const q=game==='queens',p=puzzle,bad=conflicts(game,p.regions,values),n=p.size||games[game]
   saveBoard()
+  updateHint()
   const next=groups.map(group=>{
-    if(group.some(i=>bad.has(i)))return 0
-    if(!q)return Number(group.every(i=>values[i]>0))
-    if(group.some(i=>values[i]===1))return group.every(i=>values[i]!==0)?3:2
-    return Number(group.filter(i=>values[i]===0).length===1)
+    if(group.some(i=>bad.has(i)||values[i]===0))return false
+    return !q||group.some(i=>values[i]===1)
   })
   let flashed=false
   if(completed&&settings[game]&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -257,7 +315,7 @@ async function finish(flashed=false){
   if(busy)return
   busy=true
   const ok=practice||await request('finish',{day:state.day,game,values})
-  if(flashed===true)await new Promise(resolve=>setTimeout(resolve,480))
+  if(flashed===true)await new Promise(resolve=>setTimeout(resolve,game==='queens'?330:480))
   busy=false
   if(!ok){
     $('#status').innerHTML='<button class="primary">Erneut senden</button>'
@@ -268,7 +326,7 @@ async function finish(flashed=false){
   const run=state.runs[game]
   const next=game==='words'?Math.min(puzzle.level+1,levels.length):game==='queens'?puzzle.size||7:'practice'
   const note=game==='words'?'Weiter mit '+levels[next-1]+' · '+(2*next+1)+' Wörter':'Das nächste Rätsel ist eine Übungsrunde.'
-  popup(`<h2>${icon('trophy')}Geschafft!</h2><p>${practice?'Übungsrunde gelöst.':names[game]+' in '+time(run.seconds)+' gelöst. Du erhältst <b>'+run.points+' Punkte</b>.'}</p>
+  popup(`<h2>${icon('trophy')}Geschafft!</h2><p>${practice?'Übungsrunde gelöst.':names[game]+' in '+time(run.seconds)+' gelöst. Du erhältst <b>'+run.points+' Punkte</b>.'+(run.hints?' ('+run.hints+' '+(run.hints===1?'Tipp':'Tipps')+' · '+percent(run.hints)+' %)':'')}</p>
     <p>${note} <br>Deine Tageswertung bleibt erhalten.</p>
     <form method="dialog" class="win"><button class="primary" value="next">Nächstes Spiel ${icon('arrow')}</button><button value="menu">Hauptmenü</button></form>`)
   dialog.returnValue=''
