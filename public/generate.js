@@ -35,16 +35,8 @@ export function fill(board,r,solutions=[]){
   }
   return solutions
 }
-const layouts=[]
-function place(a){
-  if(a.length===7)layouts.push(a)
-  else for(let i=a.length*7;i<a.length*7+7;i++)
-    if(!a.some(j=>peers('queens',i,j)))place([...a,i])
-}
-place([])
-export function queensSolutions(regions){
-  return layouts.filter(a=>new Set(a.map(i=>regions[i])).size===7)
-}
+export {solutions as queensSolutions} from './solver.js'
+
 export function generate(game,key,size=7){
   const r=random(game+key)
   if(game==='words'){
@@ -66,32 +58,17 @@ export function generate(game,key,size=7){
     }
     return {given}
   }
-  if(size!==7){
-    const pool=boards[size],board=pool[r(pool.length)]
-    const colors=shuffle(range(size),r)
-    const flip=r(2),turn=r(4)
-    const regions=range(size*size).map(i=>{
-      let x=i%size,y=Math.floor(i/size)
-      if(flip)x=size-1-x
-      for(let j=0;j<turn;j++)[x,y]=[size-1-y,x]
-      return colors[parseInt(board[y*size+x],12)]
-    })
-    return {size,regions,given:Array(size*size).fill(0)}
-  }
-  // Grow connected regions from a legal placement, then verify uniqueness.
-  for(;;){
-    const regions=Array(49).fill(-1)
-    const frontier=[]
-    function claim(i,color){
-      regions[i]=color
-      for(const j of [i-7,i+7,i-1,i+1])
-        if(regions[j]===-1&&Math.abs(i%7-j%7)<=1)frontier.push([j,color])
-    }
-    layouts[r(layouts.length)].forEach(claim)
-    while(frontier.length){
-      const [i,c]=frontier.splice(r(frontier.length),1)[0]
-      if(regions[i]===-1)claim(i,c)
-    }
-    if(queensSolutions(regions).length===1)return {regions,given:Array(49).fill(0)}
-  }
+  // Cycle through every layout before repeating a daily board.
+  const pool=boards[size]
+  const day=/^\d{4}-\d{2}-\d{2}$/.test(key)?Date.parse(key)/86400000:null
+  const board=pool[day===null?r(pool.length):((day%pool.length)+pool.length)%pool.length]
+  const colors=shuffle(range(size),r)
+  const flip=r(2),turn=r(4)
+  const regions=range(size*size).map(i=>{
+    let x=i%size,y=Math.floor(i/size)
+    if(flip)x=size-1-x
+    for(let j=0;j<turn;j++)[x,y]=[size-1-y,x]
+    return colors[parseInt(board[y*size+x],12)]
+  })
+  return {size,regions,given:Array(size*size).fill(0)}
 }

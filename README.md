@@ -22,7 +22,7 @@ Nach einem Sieg führt „Nächstes Spiel“ in eine ungewertete Runde desselben
 
 Die Randanimationen für Queens und Mini Sudoku lassen sich auf der Startseite pro Spiel ein- und ausschalten. Bei Queens leuchten nur abgeschlossene Farbgebiete mit einer konfliktfreien Krone und Kreuzen auf allen anderen Feldern kurz auf. Der Browser speichert diese Einstellungen.
 
-Die zusätzlichen Queens-Bretter stammen aus dem eigenen Generator in `scripts/boards.mjs`. Der Test prüft Eindeutigkeit und zusammenhängende Regionen. Für Übungen werden die Bretter gedreht, gespiegelt und neu eingefärbt.
+Alle Queens-Bretter verwenden vorab geprüfte Farbgebiete. Auf einem Brett mit n Zeilen umfasst jedes Gebiet mindestens n/2 und höchstens 1,5 × n Felder. `node scripts/boards.mjs` erzeugt aus bestehenden Brettern neue Varianten und gibt sie auf der Standardausgabe aus. Die Tests prüfen Größen, Zusammenhang und Eindeutigkeit. Die Tagesauswahl durchläuft alle 128 Grundrisse für 7 × 7. Für Übungen werden die Bretter gedreht, gespiegelt und neu eingefärbt.
 
 ## Tipps und Punkte
 

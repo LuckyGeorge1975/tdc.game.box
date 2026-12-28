@@ -84,12 +84,16 @@ import {areas} from './public/gestures.js'
 
 test('all Queens sizes have connected regions and a unique solution',()=>{
   for(let n=5;n<=12;n++){
+    assert.ok(boards[n].length>=(n===7?128:24))
+    assert.equal(new Set(boards[n]).size,boards[n].length)
     const generated=generate('queens','test',n)
     for(const regions of [generated.regions,...(boards[n]||[]).map(b=>[...b].map(c=>parseInt(c,12)))]){
       const answers=solutions(regions)
       assert.equal(answers.length,1)
       assert.ok(solved('queens',{regions,size:n},regions.map((_,i)=>Number(answers[0].includes(i)))))
       for(const group of areas(n,regions).slice(2*n)){
+        assert.ok(group.length>=n/2&&group.length<=1.5*n,
+          `Unbalanced ${n}×${n} region with ${group.length} cells`)
         const seen=new Set([group[0]])
         for(const i of seen)for(const j of [i-1,i+1,i-n,i+n])
           if(group.includes(j)&&Math.abs(i%n-j%n)<=1)seen.add(j)
