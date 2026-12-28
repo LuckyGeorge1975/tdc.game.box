@@ -187,3 +187,15 @@ main:has(.words.play){padding:10px 0}
 @media(max-width:370px){
 .levels button{align-items:flex-start;flex-direction:column}
 }
+.controls #hint{background:#fff3ce;color:#674707;border-color:#efdb9a;flex:0 0 76px;flex-direction:column;gap:2px;line-height:1.1}
+#hint small{background:transparent;padding:0;color:inherit;font-size:12px}
+#cross b.clue{background:#fff3ce;border-color:#c5861c;color:#674707}
+.cell.hinted{outline:3px solid #d38c00;outline-offset:-4px}
+.flash.region-flash{animation:region .42s ease-out forwards}
+.region-flash path:first-child{stroke-width:4}
+.region-flash path:last-child{stroke-width:2}
+@keyframes region{0%,100%{opacity:0}40%{opacity:.55}}
+@media(max-width:440px){
+.play:not(.words) .controls button:not(#hint){flex-direction:column;gap:3px;font-size:12px}
+.controls #hint{flex-basis:65px}
+}

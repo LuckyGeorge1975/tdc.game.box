@@ -3,13 +3,16 @@ import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {generate} from './public/generate.js'
-import {games,solved} from './public/puzzles.js'
+import {games,solved,pointsFor} from './public/puzzles.js'
 
 const db=new DatabaseSync(process.env.DB_FILE||'scores.sqlite')
 db.exec(`CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY, token TEXT UNIQUE, name TEXT);
 CREATE TABLE IF NOT EXISTS runs(player INTEGER, day TEXT, game TEXT, started INTEGER, seconds INTEGER, points INTEGER,
 PRIMARY KEY(player,day,game));`)
-const assets=new Map(['index.html','app.js','style.css','puzzles.js','generate.js','boards.js','words.js','gestures.js'].map(file=>
+if(!db.prepare('PRAGMA table_info(runs)').all().some(col=>col.name==='hints')){
+  db.exec('ALTER TABLE runs ADD COLUMN hints INTEGER NOT NULL DEFAULT 0')
+}
+const assets=new Map(['hints.js','solver.js','index.html','app.js','style.css','puzzles.js','generate.js','boards.js','words.js','gestures.js'].map(file=>
   ['/'+file,readFileSync(new URL('./public/'+file,import.meta.url))]))
 const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'})
 let today, puzzles
@@ -39,12 +42,17 @@ function api(req,res,path,body){
     if(!Object.hasOwn(games,game)||body.day!==day)return {error:'Neuer Spieltag! Bitte neu laden.'}
     if(path==='/api/start'){
       db.prepare('INSERT OR IGNORE INTO runs(player,day,game,started) VALUES(?,?,?,?)').run(id,day,game,Date.now())
+    }else if(path==='/api/hint'){
+      const changed=db.prepare(`UPDATE runs SET hints=hints+1
+        WHERE player=? AND day=? AND game=? AND points IS NULL AND hints=?`)
+        .run(id,day,game,body.expected).changes
+      if(!changed)return {error:'Spielstand geändert. Bitte neu laden.'}
     }else if(path==='/api/finish'){
       const run=db.prepare('SELECT * FROM runs WHERE player=? AND day=? AND game=?').get(id,day,game)
       if(!run||!solved(game,puzzles[game],values))return {error:'Prüfe deine Lösung.'}
       const seconds=Math.floor((Date.now()-run.started)/1000)
       db.prepare('UPDATE runs SET seconds=?,points=? WHERE player=? AND day=? AND game=? AND points IS NULL')
-        .run(seconds,Math.max(500,1000-seconds),id,day,game)
+        .run(seconds,pointsFor(seconds,run.hints),id,day,game)
     }else return {error:'Unbekannte Aktion'}
   }
   function ranking(period){
@@ -55,7 +63,7 @@ function api(req,res,path,body){
     SELECT place, COALESCE(name,'Gast '||player) AS name, score, count, player=? AS me
     FROM ranked JOIN players ON players.id=player WHERE place<=50 OR player=? ORDER BY place,player`).all(period,period,id,id)
   }
-  const runs=Object.fromEntries(db.prepare('SELECT game,started,seconds,points FROM runs WHERE player=? AND day=?').all(id,day).map(r=>[r.game,r]))
+  const runs=Object.fromEntries(db.prepare('SELECT game,started,seconds,points,hints FROM runs WHERE player=? AND day=?').all(id,day).map(r=>[r.game,r]))
   const visible=Object.fromEntries(Object.keys(runs).map(k=>[k,puzzles[k]]))
   return {id,name:user.name||'Gast '+id,day,now:Date.now(),puzzles:visible,runs,
     daily:ranking(day),all:ranking('')}

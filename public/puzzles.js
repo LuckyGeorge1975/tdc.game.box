@@ -23,3 +23,10 @@ export function solved(game,p,v){
     (game==='queens'? x>=-1&&x<=1 : x>=1&&x<=6&&(!p.given[i]||x===p.given[i])))&&
     (game!=='queens'||v.filter(x=>x===1).length===n)&&!conflicts(game,p.regions,v).size
 }
+
+export function percent(hints=0){
+  return [100,50,25][hints]??0
+}
+export function pointsFor(seconds,hints=0){
+  return Math.floor(Math.max(500,1000-seconds)*percent(hints)/100)
+}

@@ -20,9 +20,17 @@ Für dauerhaften Betrieb eine Node-Instanz mit persistentem Speicher und HTTPS v
 
 Nach einem Sieg führt „Nächstes Spiel“ in eine ungewertete Runde desselben Spiels. Queens behält die Brettgröße bei. Beim Kreuzworträtsel steigt die Stufe bis Profi. „Hauptmenü“ führt zurück zur Spielauswahl.
 
-Die Randanimationen für Queens und Mini Sudoku lassen sich auf der Startseite pro Spiel ein- und ausschalten. Bei Queens leuchten abgeschlossene Farbgebiete kurz auf. Zeile und Spalte erhalten nur bei gleichzeitigem Abschluss einen Rahmen. Der Browser speichert diese Einstellungen.
+Die Randanimationen für Queens und Mini Sudoku lassen sich auf der Startseite pro Spiel ein- und ausschalten. Bei Queens leuchten nur abgeschlossene Farbgebiete mit einer konfliktfreien Krone und Kreuzen auf allen anderen Feldern kurz auf. Der Browser speichert diese Einstellungen.
 
 Die zusätzlichen Queens-Bretter stammen aus dem eigenen Generator in `scripts/boards.mjs`. Der Test prüft Eindeutigkeit und zusammenhängende Regionen. Für Übungen werden die Bretter gedreht, gespiegelt und neu eingefärbt.
+
+## Tipps und Punkte
+
+Alle Spiele verwenden dieselbe Tippwertung. Queens setzt eine Krone oder markiert eine falsche Krone mit einem Kreuz. Mini Sudoku korrigiert einen Fehler oder trägt eine Zahl ein. Das Kreuzworträtsel deckt einen Buchstaben auf, bevorzugt an einer Kreuzung.
+
+Nach der Zeitwertung bleiben mit einem Tipp 50 %, mit zwei Tipps 25 % und ab drei Tipps 0 % der Punkte. Bruchteile werden abgerundet. Zurücknehmen und Neuladen setzen die Zahl der Tipps nicht zurück. Übungsrunden sind von der Wertung ausgenommen.
+
+Neue Spiele sollen die gemeinsame Tippfunktion nutzen. Die Tippaktion gehört in `public/hints.js`, die Wertung erfolgt für beide Betriebsarten über `pointsFor` in `public/puzzles.js`. Auch 0 Punkte sind ein gültiger Abschluss.
 
 Der Spieltag wechselt um Mitternacht in Berlin. Der Server misst ab dem ersten Start die Zeit und schreibt pro Rätsel einmal maximal 1.000 Punkte abzüglich einer pro verstrichener Sekunde gut, mindestens 500. Übungsrätsel bleiben ungewertet. Die Rangliste zeigt die ersten 50 Plätze und den eigenen Platz.
 

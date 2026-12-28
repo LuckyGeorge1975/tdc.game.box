@@ -1,4 +1,4 @@
-import {solutions} from './solver.js'
+import {solutions} from '../public/solver.js'
 const random=n=>Math.floor(Math.random()*n)
 function build(n){
   const left=Array.from({length:n},(_,i)=>i),cols=[]

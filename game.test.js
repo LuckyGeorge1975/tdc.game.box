@@ -40,9 +40,9 @@ test('ranking rejects invalid solutions and counts the first finish once',async 
   const cookie=res.headers.get('set-cookie').split(';')[0]
   const {day,puzzles}=await res.json()
   assert.deepEqual(puzzles,{})
-  async function send(action,values){
+  async function send(action,values,game='sudoku',expected=0){
     const response=await fetch(url+action,{method:'POST',headers:{cookie,'content-type':'application/json'},
-      body:JSON.stringify({day,game:'sudoku',values})})
+      body:JSON.stringify({day,game,values,expected})})
     return response.json()
   }
   const start=await send('start')
@@ -55,6 +55,12 @@ test('ranking rejects invalid solutions and counts the first finish once',async 
   const other=await (await fetch(url+'state')).json()
   assert.equal(other.all[0].me,0)
   assert.equal(other.all[0].score,result.all[0].score)
+  const words=(await send('start',null,'words')).puzzles.words.words
+  await send('hint',null,'words',0)
+  assert.ok((await send('hint',null,'words',0)).error)
+  const finished=await send('finish',words,'words')
+  assert.equal(finished.runs.words.points,pointsFor(finished.runs.words.seconds,1))
+  assert.ok((await send('hint',null,'words',1)).error)
 })
 
 import {localRequest} from './public/local.js'
@@ -72,7 +78,7 @@ test('Pages persists scores locally and ignores duplicate submissions',()=>{
 })
 
 import {boards} from './public/boards.js'
-import {solutions} from './scripts/solver.js'
+import {solutions} from './public/solver.js'
 import {crossword} from './public/words.js'
 import {areas} from './public/gestures.js'
 
@@ -94,12 +100,12 @@ test('all Queens sizes have connected regions and a unique solution',()=>{
 })
 import {highlights} from './public/gestures.js'
 
-test('Queens only outlines simultaneous rows and columns, and always highlights regions',()=>{
+test('Queens only highlights completed regions even on simultaneous row and column completion',()=>{
   const base=Array(15).fill(0)
   const changed=(...indices)=>base.map((_,i)=>Number(indices.includes(i)))
   assert.deepEqual(highlights(base,changed(1),5,true),[])
   assert.deepEqual(highlights(base,changed(6,7,10),5,true),[10])
-  assert.deepEqual(highlights(base,changed(1,6,7,10),5,true),[1,6,7,10])
+  assert.deepEqual(highlights(base,changed(1,6,7,10),5,true),[10])
   assert.deepEqual(highlights(base,changed(1),5,false),[1])
 })
 
@@ -129,4 +135,53 @@ test('crosswords are connected, have matching intersections and can be traced',(
     assert.ok(solved('words',p,p.words))
     assert.ok(!solved('words',p,p.words.slice(1)))
   }
+})
+
+import {pointsFor} from './public/puzzles.js'
+import {boardHint,wordHint} from './public/hints.js'
+
+test('hint shares apply after the time floor, without a second floor',()=>{
+  assert.deepEqual([0,1,2,3,4].map(n=>pointsFor(200,n)),[800,400,200,0,0])
+  assert.deepEqual([0,1,2,3].map(n=>pointsFor(900,n)),[500,250,125,0])
+  assert.equal(pointsFor(1,2),249)
+})
+test('hints correct wrong entries and solve every board size',()=>{
+  for(const n of [5,6,7,8,9,10,11,12]){
+    const p=generate('queens','hint',n),v=p.given.slice()
+    const wrong=v.findIndex((_,i)=>!solutions(p.regions)[0].includes(i))
+    v[wrong]=1
+    assert.deepEqual(boardHint('queens',p,v),{index:wrong,value:-1})
+    v[wrong]=-1
+    for(let i=0;i<n;i++){
+      const hint=boardHint('queens',p,v)
+      v[hint.index]=hint.value
+    }
+    assert.ok(solved('queens',p,v))
+  }
+  const p=generate('sudoku','hint'),v=p.given.slice()
+  const at=v.lastIndexOf(0)
+  const hint=boardHint('sudoku',p,v,at)
+  assert.equal(hint.index,at)
+  v[at]=hint.value%6+1
+  assert.deepEqual(boardHint('sudoku',p,v),hint)
+  const w=crossword(0)
+  const first=wordHint(w,w.given,[])
+  assert.equal(first,4)
+  assert.equal(wordHint(w,['AHA',''],[first]),1)
+})
+test('Pages tracks hint counts per game, including completed zero-point runs',()=>{
+  const storage={getItem(){return this.value??null},setItem(_,v){this.value=v}}
+  const {day,puzzles}=localRequest('state',{},storage)
+  const data={day,game:'words',values:puzzles.words.words}
+  localRequest('start',data,storage)
+  for(let expected=0;expected<4;expected++){
+    localRequest('hint',{...data,expected},storage)
+    assert.equal(localRequest('state',{},storage).runs.words.hints,expected+1)
+    assert.ok(localRequest('hint',{...data,expected},storage).error)
+  }
+  const result=localRequest('finish',data,storage)
+  assert.equal(result.runs.words.points,0)
+  assert.equal(result.daily[0].count,1)
+  assert.ok(localRequest('hint',{...data,expected:4},storage).error)
+  assert.deepEqual(localRequest('finish',data,storage).runs.words,result.runs.words)
 })
